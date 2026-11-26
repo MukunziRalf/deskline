@@ -1,0 +1,6 @@
+{
+  "name": "Deskline",
+  "description": "AI customer support agent for answering inbound phone calls and responding to SMS and web messages using complete business knowledge.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

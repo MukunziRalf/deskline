@@ -1,0 +1,335 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Phase 3: Reusable Hardened Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    // Validation Blueprints (Phase 4 Pillar 2)
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'photoUrl', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 120
+        && (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivateInfo(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 254
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidKnowledgeBase(kb) {
+      return kb is map
+        && kb.keys().hasAll([
+          'summary',
+          'streetAddress',
+          'parkingAndTransit',
+          'amenitiesAndAccess',
+          'pricingAndPayment',
+          'catalog',
+          'faqs'
+        ])
+        && kb.keys().hasOnly([
+          'summary',
+          'streetAddress',
+          'parkingAndTransit',
+          'amenitiesAndAccess',
+          'pricingAndPayment',
+          'websiteUrl',
+          'supportEmail',
+          'teamAndDepartments',
+          'additionalDetails',
+          'catalog',
+          'faqs'
+        ])
+        && kb.summary is string && kb.summary.size() <= 3000
+        && kb.streetAddress is string && kb.streetAddress.size() <= 300
+        && kb.parkingAndTransit is string && kb.parkingAndTransit.size() <= 2000
+        && kb.amenitiesAndAccess is string && kb.amenitiesAndAccess.size() <= 2000
+        && kb.pricingAndPayment is string && kb.pricingAndPayment.size() <= 2000
+        && (!('websiteUrl' in kb) || (kb.websiteUrl is string && kb.websiteUrl.size() <= 300))
+        && (!('supportEmail' in kb) || (kb.supportEmail is string && kb.supportEmail.size() <= 200))
+        && (!('teamAndDepartments' in kb) || (kb.teamAndDepartments is string && kb.teamAndDepartments.size() <= 2000))
+        && (!('additionalDetails' in kb) || (kb.additionalDetails is string && kb.additionalDetails.size() <= 12000))
+        && kb.catalog is list && kb.catalog.size() <= 100 && (kb.catalog.size() == 0 || kb.catalog[0] is map)
+        && kb.faqs is list && kb.faqs.size() <= 100 && (kb.faqs.size() == 0 || kb.faqs[0] is map);
+    }
+
+    function isValidBusiness(data, businessId) {
+      return data.keys().hasAll([
+          'id',
+          'ownerId',
+          'name',
+          'industry',
+          'location',
+          'phone',
+          'timezone',
+          'hoursSummary',
+          'voiceName',
+          'greetingScript',
+          'policies',
+          'knowledgeBase',
+          'samplePrompts',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'name',
+          'industry',
+          'location',
+          'phone',
+          'timezone',
+          'hoursSummary',
+          'voiceName',
+          'greetingScript',
+          'policies',
+          'knowledgeBase',
+          'samplePrompts',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.id) && data.id == businessId
+        && isValidId(data.ownerId) && data.ownerId == request.auth.uid
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 160
+        && data.industry is string && data.industry in ['restaurant', 'hotel', 'company']
+        && data.location is string && data.location.size() >= 1 && data.location.size() <= 160
+        && data.phone is string && data.phone.size() >= 1 && data.phone.size() <= 40
+        && data.timezone is string && data.timezone.size() >= 1 && data.timezone.size() <= 64
+        && data.hoursSummary is string && data.hoursSummary.size() >= 1 && data.hoursSummary.size() <= 160
+        && data.voiceName is string && data.voiceName in ['Puck', 'Charon', 'Kore', 'Fenrir', 'Zephyr']
+        && data.greetingScript is string && data.greetingScript.size() >= 1 && data.greetingScript.size() <= 1500
+        && data.policies is string && data.policies.size() >= 1 && data.policies.size() <= 4000
+        && isValidKnowledgeBase(data.knowledgeBase)
+        && data.samplePrompts is list && data.samplePrompts.size() <= 10 && (data.samplePrompts.size() == 0 || data.samplePrompts[0] is map)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidConversation(data, businessId, threadId) {
+      return data.keys().hasAll([
+          'id',
+          'ownerId',
+          'businessId',
+          'channel',
+          'customerName',
+          'customerContact',
+          'status',
+          'aiPaused',
+          'messages',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'businessId',
+          'channel',
+          'customerName',
+          'customerContact',
+          'status',
+          'aiPaused',
+          'escalationReason',
+          'topicSummary',
+          'messages',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.id) && data.id == threadId
+        && isValidId(data.ownerId) && data.ownerId == request.auth.uid
+        && isValidId(data.businessId) && data.businessId == businessId
+        && data.channel is string && data.channel in ['voice', 'sms', 'web']
+        && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 160
+        && data.customerContact is string && data.customerContact.size() >= 1 && data.customerContact.size() <= 160
+        && data.status is string && data.status in ['active', 'escalated', 'resolved']
+        && data.aiPaused is bool
+        && (!('escalationReason' in data) || (data.escalationReason is string && data.escalationReason.size() <= 1000))
+        && (!('topicSummary' in data) || (data.topicSummary is string && data.topicSummary.size() <= 300))
+        && data.messages is list && data.messages.size() <= 100 && (data.messages.size() == 0 || data.messages[0] is map)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Operator profile & isolated PII
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isVerified()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoUrl', 'updatedAt']);
+      allow delete: if false;
+
+      match /private/{docId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(docId) && docId == 'info' && isOwner(userId);
+        allow list: if false;
+        allow create: if isVerified()
+          && isValidId(userId)
+          && isValidId(docId)
+          && docId == 'info'
+          && isOwner(userId)
+          && isValidUserPrivateInfo(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerified()
+          && isValidId(userId)
+          && isValidId(docId)
+          && docId == 'info'
+          && isOwner(userId)
+          && isValidUserPrivateInfo(incoming(), userId)
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'updatedAt']);
+        allow delete: if false;
+      }
+    }
+
+    // Business Workspaces
+    match /businesses/{businessId} {
+      allow get: if isSignedIn() && isValidId(businessId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(businessId)
+        && isValidBusiness(incoming(), businessId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(businessId)
+        && isValidBusiness(incoming(), businessId)
+        && existing().ownerId == request.auth.uid
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Update business profile & knowledge base
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name',
+            'industry',
+            'location',
+            'phone',
+            'timezone',
+            'hoursSummary',
+            'voiceName',
+            'greetingScript',
+            'policies',
+            'knowledgeBase',
+            'samplePrompts',
+            'updatedAt'
+          ]) ||
+          // Action 2: Assign inbound phone number
+          incoming().diff(existing()).affectedKeys().hasOnly(['phone', 'updatedAt'])
+        );
+      allow delete: if isVerified() && isValidId(businessId) && existing().ownerId == request.auth.uid;
+
+      // Conversations subcollection guarded by Master Gate
+      match /conversations/{threadId} {
+        allow get: if isSignedIn()
+          && isValidId(businessId)
+          && isValidId(threadId)
+          && existing().ownerId == request.auth.uid
+          && get(/databases/$(database)/documents/businesses/$(businessId)).data.ownerId == request.auth.uid;
+        allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+        allow create: if isVerified()
+          && isValidId(businessId)
+          && isValidId(threadId)
+          && isValidConversation(incoming(), businessId, threadId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/businesses/$(businessId))
+          && get(/databases/$(database)/documents/businesses/$(businessId)).data.ownerId == request.auth.uid;
+        allow update: if isVerified()
+          && isValidId(businessId)
+          && isValidId(threadId)
+          && isValidConversation(incoming(), businessId, threadId)
+          && existing().ownerId == request.auth.uid
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().businessId == existing().businessId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && existing().status != 'resolved'
+          && get(/databases/$(database)/documents/businesses/$(businessId)).data.ownerId == request.auth.uid
+          && (
+            // Action 1: Append customer/AI/staff conversation turn
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'messages',
+              'status',
+              'escalationReason',
+              'topicSummary',
+              'customerName',
+              'customerContact',
+              'aiPaused',
+              'updatedAt'
+            ]) ||
+            // Action 2: Toggle staff takeover / AI auto-reply pause
+            incoming().diff(existing()).affectedKeys().hasOnly(['aiPaused', 'updatedAt']) ||
+            // Action 3: Resolve conversation thread (terminal transition)
+            (
+              incoming().status == 'resolved'
+              && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+            )
+          );
+        allow delete: if isVerified()
+          && isValidId(businessId)
+          && isValidId(threadId)
+          && existing().ownerId == request.auth.uid
+          && get(/databases/$(database)/documents/businesses/$(businessId)).data.ownerId == request.auth.uid;
+      }
+    }
+  }
+}

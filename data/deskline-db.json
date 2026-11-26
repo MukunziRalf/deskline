@@ -1,0 +1,431 @@
+{
+  "businesses": [
+    {
+      "id": "biz-restaurant",
+      "name": "Osteria Sorella",
+      "industry": "restaurant",
+      "location": "San Francisco, CA",
+      "phone": "+1 (415) 555-0194",
+      "timezone": "America/Los_Angeles",
+      "hoursSummary": "Daily · 12:00 – 22:30",
+      "voiceName": "Kore",
+      "greetingScript": "Thank you for calling Osteria Sorella. I am your automated AI assistant. I can answer any questions about our menu, dietary options, pricing, parking, or private dining policies. How can I help you today?",
+      "policies": "Walk-in bar seating is open all evening. Dining room tables hold for 15 minutes. Corkage fee is $35 per 750ml bottle (limit 2 bottles). Celebration cake plating fee is $6 per guest. Urgent allergen checks or private buyout requests of 9+ guests should be escalated to our floor manager.",
+      "knowledgeBase": {
+        "summary": "Osteria Sorella is a seasonal Northern Italian restaurant in Jackson Square, San Francisco, led by Chef Marco Bellini, featuring handmade pasta, wood-fired seafood, and a 220-label Piedmontese wine cellar.",
+        "streetAddress": "448 Jackson Street, San Francisco, CA 94111",
+        "parkingAndTransit": "Evening valet available after 17:30 for $18 flat rate right at 448 Jackson St. Embarcadero BART station is a 7-minute walk; street metered parking is free after 18:00.",
+        "amenitiesAndAccess": "Step-free main entrance, ADA restroom, heated covered Garden Patio (dogs welcome on patio only), high chairs available, smart-casual dress code.",
+        "pricingAndPayment": "Average dinner check is $65–$95 per person. Chef Tasting Menu is $125/guest (+$75 optional wine pairing). Accepts Visa, Mastercard, Amex, Apple Pay. 20% service charge applies to parties of 6 or more.",
+        "catalog": [
+          {
+            "id": "cat-r1",
+            "name": "Tajarin al Tartufo Bianco",
+            "category": "Handmade Pasta",
+            "priceOrRate": "$36",
+            "details": "40-yolk tagliolini, cultured butter, shaved white truffle. Gluten-free rice pasta substitution available (+$4)."
+          },
+          {
+            "id": "cat-r2",
+            "name": "Braised Short Rib Agnolotti",
+            "category": "Handmade Pasta",
+            "priceOrRate": "$32",
+            "details": "Barolo jus, Parmigiano-Reggiano 36-month, rosemary oil."
+          },
+          {
+            "id": "cat-r3",
+            "name": "Wood-Fired Branzino",
+            "category": "Mains",
+            "priceOrRate": "$44",
+            "details": "Naturally gluten-free and dairy-free. Charred fennel, Meyer lemon, Castelvetrano olives."
+          },
+          {
+            "id": "cat-r4",
+            "name": "Wild Mushroom Risotto (Vegan)",
+            "category": "Mains",
+            "priceOrRate": "$29",
+            "details": "Acquerello carnaroli rice, chanterelles, crispy sage. 100% vegan and gluten-free."
+          },
+          {
+            "id": "cat-r5",
+            "name": "Chef's 5-Course Tasting Menu",
+            "category": "Tasting Counter",
+            "priceOrRate": "$125 / guest",
+            "details": "Served exclusively at the Chef Counter. Dietary adaptations available with 24h notice."
+          },
+          {
+            "id": "cat-r6",
+            "name": "Tiramisu Classico",
+            "category": "Dessert",
+            "priceOrRate": "$15",
+            "details": "Espresso-soaked savoiardi, mascarpone zabaglione, Valrhona cocoa. Nut-free."
+          }
+        ],
+        "faqs": [
+          {
+            "id": "faq-r1",
+            "question": "Do you have gluten-free or vegan dishes?",
+            "answer": "Yes. All risottos and the Wood-Fired Branzino are naturally gluten-free, and we offer gluten-free pasta substitution (+$4) for any pasta dish. Our Wild Mushroom Risotto and charred seasonal vegetables are 100% vegan."
+          },
+          {
+            "id": "faq-r2",
+            "question": "Are dogs allowed on the patio?",
+            "answer": "Well-behaved dogs are welcome on our heated Garden Patio. Service animals are welcome throughout the restaurant."
+          },
+          {
+            "id": "faq-r3",
+            "question": "What is your corkage and cake policy?",
+            "answer": "Corkage is $35 per 750ml bottle (maximum 2 bottles per table). Guests may bring a celebration cake for a $6 per person plating fee."
+          }
+        ],
+        "websiteUrl": "https://osteriasorella.example.com",
+        "supportEmail": "hello@osteriasorella.example.com",
+        "teamAndDepartments": "Executive Chef: Marco Bellini · General Manager: Sofia Conti · Sommelier & Private Dining: Luca Moretti",
+        "additionalDetails": "Walk-in bar seats 14 guests nightly on a first-come basis with full dinner menu available. Kitchen last call is 22:00 Sunday–Thursday and 22:30 Friday–Saturday. Homemade gluten-free rice pasta is prepared in dedicated cookware upon request."
+      },
+      "samplePrompts": [
+        {
+          "label": "Dietary options & parking",
+          "channel": "voice",
+          "message": "Hi, do you have gluten-free or vegan pasta options tonight, and where can I park near your restaurant?"
+        },
+        {
+          "label": "Wine corkage & dogs",
+          "channel": "sms",
+          "message": "Quick question — can we bring our own wine bottle and sit on the patio with a small dog?"
+        },
+        {
+          "label": "Private event inquiry",
+          "channel": "web",
+          "message": "Hello! We are planning a private buyout for 18 guests next month. Can a manager reach out to discuss options?"
+        }
+      ]
+    },
+    {
+      "id": "biz-hotel",
+      "name": "The Meridian Hotel",
+      "industry": "hotel",
+      "location": "Chicago, IL",
+      "phone": "+1 (312) 555-0148",
+      "timezone": "America/Chicago",
+      "hoursSummary": "24/7 Front Desk · Check-in 15:00",
+      "voiceName": "Zephyr",
+      "greetingScript": "Good day, you have reached The Meridian Hotel automated concierge. I can answer questions about our rooms, nightly rates, valet parking, pet policies, and spa amenities. How may I assist you?",
+      "policies": "Standard check-in is 15:00 and check-out is 11:00. Up to 3 rooms or individual concierge services (Airport Sedan Transfer, Spa Session) are confirmed automatically. Group blocks of 4+ rooms escalate to Group Sales. Guests should provide check-in date, check-out date (for rooms), and contact phone or email.",
+      "knowledgeBase": {
+        "summary": "The Meridian Hotel is a 94-key boutique luxury hotel in River North, Chicago, offering soundproof guest suites, a heated indoor mineral pool, 24-hour fitness studio, rooftop conservatory restaurant, and private chauffeur service.",
+        "streetAddress": "310 West Superior Street, Chicago, IL 60654",
+        "parkingAndTransit": "24-hour covered valet parking is $58/night with unlimited in-and-out privileges and EV Tesla/J1772 chargers. 25 minutes from O’Hare (ORD) and 20 minutes from Midway (MDW). Brown Line Chicago stop is 2 blocks east.",
+        "amenitiesAndAccess": "Complimentary high-speed gigabit Wi-Fi, heated mineral pool (06:00–22:00), 24/7 Peloton & Technogym studio, pet-friendly up to 45 lbs ($75 one-time cleaning fee), full ADA rooms with roll-in showers.",
+        "pricingAndPayment": "All rates exclude 17.4% Chicago occupancy tax. No resort fees. Requires major credit card at check-in with $150/night refundable incidental hold.",
+        "catalog": [
+          {
+            "id": "cat-h1",
+            "name": "Deluxe King Room",
+            "category": "Guest Rooms",
+            "priceOrRate": "$285 / night",
+            "details": "380 sq ft, California King bed, rainfall marble shower, espresso bar, sleeps 2."
+          },
+          {
+            "id": "cat-h2",
+            "name": "Garden Terrace Suite",
+            "category": "Suites",
+            "priceOrRate": "$460 / night",
+            "details": "640 sq ft, private furnished terrace, separate living parlor, soaking tub + shower, sleeps up to 3."
+          },
+          {
+            "id": "cat-h3",
+            "name": "Executive Corner Loft",
+            "category": "Suites",
+            "priceOrRate": "$590 / night",
+            "details": "820 sq ft, floor-to-ceiling skyline views, ergonomic workstation, complimentary breakfast for 2."
+          },
+          {
+            "id": "cat-h4",
+            "name": "Airport Sedan Transfer",
+            "category": "Concierge",
+            "priceOrRate": "$95 each way",
+            "details": "Private Mercedes E-Class sedan with flight tracking from ORD or MDW."
+          },
+          {
+            "id": "cat-h5",
+            "name": "Spa Deep-Tissue Session",
+            "category": "Meridian Spa",
+            "priceOrRate": "$185 (60 min)",
+            "details": "Includes complimentary eucalyptus steam room and heated mineral pool day access."
+          }
+        ],
+        "faqs": [
+          {
+            "id": "faq-h1",
+            "question": "Is breakfast included?",
+            "answer": "Artisanal breakfast is served daily from 06:30 to 10:30 in the Conservatory ($28 per person). It is complimentary for Executive Corner Loft guests."
+          },
+          {
+            "id": "faq-h2",
+            "question": "Are pets allowed?",
+            "answer": "Yes, dogs up to 45 lbs are welcome in all rooms and suites for a $75 flat stay fee, including plush bed and bowls."
+          },
+          {
+            "id": "faq-h3",
+            "question": "Do you offer EV charging and valet?",
+            "answer": "Yes, overnight valet is $58/night with complimentary EV charging included on request."
+          }
+        ],
+        "websiteUrl": "https://themeridianhotel.example.com",
+        "supportEmail": "concierge@themeridianhotel.example.com",
+        "teamAndDepartments": "Duty Manager: Clara Vance · Head Concierge: Henrik Lindqvist · Spa Director: Nora Kowalski · Group Sales: David Ortiz",
+        "additionalDetails": "Conservatory rooftop dining serves breakfast (06:30–10:30), afternoon tea (14:00–16:30), and dinner cocktails until midnight. Luggage storage is complimentary before check-in and after check-out. Rollaway beds ($40/night) and cribs (complimentary) available in Suites and Lofts."
+      },
+      "samplePrompts": [
+        {
+          "label": "Rates, pets & EV parking",
+          "channel": "voice",
+          "message": "Hi, how much is your Garden Terrace Suite per night, do you allow dogs, and do you have EV parking?"
+        },
+        {
+          "label": "Early check-in & pool hours",
+          "channel": "sms",
+          "message": "What time is check-in, how much is early check-in, and when does the indoor pool close?"
+        },
+        {
+          "label": "Airport pickup details",
+          "channel": "web",
+          "message": "How does your O’Hare airport sedan service work and how much does it cost each way?"
+        }
+      ]
+    },
+    {
+      "id": "biz-company",
+      "name": "Vanguard Advisory Group",
+      "industry": "company",
+      "location": "New York, NY",
+      "phone": "+1 (212) 555-0175",
+      "timezone": "America/New_York",
+      "hoursSummary": "Mon–Fri · 09:00 – 18:00",
+      "voiceName": "Charon",
+      "greetingScript": "Thank you for calling Vanguard Advisory Group. I am your automated office assistant. I can answer questions about our advisory services, consultation fees, required documents, or office security and directions. How can I help you?",
+      "policies": "Business consultations run 45 to 60 minutes between 09:00 and 18:00. All standard consultations and onboarding sessions confirm automatically once date, time, client name, and email/phone are collected. Urgent compliance disputes or contract litigation inquiries must be escalated to staff.",
+      "knowledgeBase": {
+        "summary": "Vanguard Advisory Group is a boutique corporate strategy, tax compliance, and M&A advisory firm in Midtown Manhattan serving growth-stage companies and family offices.",
+        "streetAddress": "550 Madison Avenue, Suite 2400, New York, NY 10022",
+        "parkingAndTransit": "Subway E/M at 5th Ave/53rd St (1 block) and 4/5/6 at 59th St. Visitor building security requires a government-issued photo ID at the 55th St lobby desk. Nearby garage at 55 E 55th St.",
+        "amenitiesAndAccess": "Wheelchair accessible elevators, private soundproof Boardroom A with 4K video conferencing, NDA executed before first document upload, bilingual support in English and Mandarin.",
+        "pricingAndPayment": "Initial 30-minute discovery fit calls are complimentary for qualified firms. Standard 60-minute Tax & Legal Compliance Review is $350 (credited toward engagement if retained). Accepts ACH, wire transfer, and corporate Amex/Visa.",
+        "catalog": [
+          {
+            "id": "cat-c1",
+            "name": "Executive Strategy Consultation",
+            "category": "Advisory (Maya Lin, Partner)",
+            "priceOrRate": "$450 / 60 min",
+            "details": "M&A readiness, capital structure, and expansion planning. In-person or Zoom."
+          },
+          {
+            "id": "cat-c2",
+            "name": "Tax & Legal Compliance Review",
+            "category": "Tax & Legal (Arthur Pendelton, CPA)",
+            "priceOrRate": "$350 / 60 min",
+            "details": "Multi-state nexus, corporate filings, and R&D credit review. Bring prior 2 years returns."
+          },
+          {
+            "id": "cat-c3",
+            "name": "Client Onboarding Session",
+            "category": "Onboarding (Priya Nair, Director)",
+            "priceOrRate": "Included with retainer",
+            "details": "45-minute kickoff covering portal access, KYC verification, and reporting cadence."
+          },
+          {
+            "id": "cat-c4",
+            "name": "Boardroom A Reservation",
+            "category": "Client Facilities",
+            "priceOrRate": "Complimentary for active clients",
+            "details": "10-seat executive room with dual 4K displays, whiteboard, and espresso service."
+          }
+        ],
+        "faqs": [
+          {
+            "id": "faq-c1",
+            "question": "What documents should I bring to a Tax & Legal Review?",
+            "answer": "Please bring your prior 2 years of federal/state corporate tax returns, current cap table or entity formation docs, and any recent IRS/state notices."
+          },
+          {
+            "id": "faq-c2",
+            "question": "Can consultations be held remotely over Zoom?",
+            "answer": "Yes, all strategy, tax, and onboarding sessions can be conducted either via encrypted Zoom link or in person at 550 Madison Ave."
+          },
+          {
+            "id": "faq-c3",
+            "question": "Do I need an ID to visit the New York office?",
+            "answer": "Yes, 550 Madison Avenue building security requires a valid government-issued photo ID and pre-registration (which our booking confirmation handles automatically)."
+          }
+        ],
+        "websiteUrl": "https://vanguardadvisory.example.com",
+        "supportEmail": "desk@vanguardadvisory.example.com",
+        "teamAndDepartments": "Managing Partner (Strategy & M&A): Maya Lin · Tax & Compliance Partner: Arthur Pendelton, CPA · Client Onboarding Director: Priya Nair",
+        "additionalDetails": "Deliverables include an executive memo within 5 business days of review. Secure ShareFile upload link is issued after intake. Typical engagement onboarding takes 3–5 business days."
+      },
+      "samplePrompts": [
+        {
+          "label": "Fees & required documents",
+          "channel": "voice",
+          "message": "Hi, how much is a Tax & Legal Compliance Review, what documents do I need to bring, and where is your office located?"
+        },
+        {
+          "label": "Zoom & bilingual support",
+          "channel": "sms",
+          "message": "Do you support remote Zoom sessions and do you have advisors who speak Mandarin?"
+        },
+        {
+          "label": "Urgent regulatory notice",
+          "channel": "web",
+          "message": "We just received an urgent state tax audit notice and need a partner to follow up with us today."
+        }
+      ]
+    }
+  ],
+  "conversations": [
+    {
+      "id": "conv-101",
+      "businessId": "biz-restaurant",
+      "channel": "voice",
+      "customerName": "Elena Rostova",
+      "customerContact": "+1 (415) 555-0161",
+      "status": "resolved",
+      "aiPaused": false,
+      "topicSummary": "Gluten-free pasta & evening valet inquiry",
+      "updatedAt": "2026-11-26T22:12:25.730Z",
+      "messages": [
+        {
+          "id": "msg-1",
+          "sender": "customer",
+          "text": "Hi! Do you have gluten-free pasta tonight, and is there valet parking out front?",
+          "timestamp": "2026-11-26T22:10:25.731Z"
+        },
+        {
+          "id": "msg-2",
+          "sender": "ai_agent",
+          "text": "Yes, we offer gluten-free rice pasta as a $4 substitution on any pasta dish, and our Wild Mushroom Risotto and Wood-Fired Branzino are also naturally gluten-free. For parking, evening valet begins at 5:30 PM right outside 448 Jackson Street for an $18 flat rate.",
+          "timestamp": "2026-11-26T22:12:25.731Z"
+        }
+      ]
+    },
+    {
+      "id": "conv-102",
+      "businessId": "biz-restaurant",
+      "channel": "sms",
+      "customerName": "Liam O’Connor",
+      "customerContact": "+1 (415) 555-0119",
+      "status": "active",
+      "aiPaused": false,
+      "topicSummary": "Corkage fee & Garden Patio dog policy",
+      "updatedAt": "2026-11-26T21:19:25.731Z",
+      "messages": [
+        {
+          "id": "msg-10",
+          "sender": "customer",
+          "text": "Hey! What is your corkage fee if we bring a bottle of Barolo, and can our small dog sit with us?",
+          "timestamp": "2026-11-26T21:18:25.731Z"
+        },
+        {
+          "id": "msg-11",
+          "sender": "ai_agent",
+          "text": "Our corkage fee is $35 per 750ml bottle with a limit of 2 bottles per table. Well-behaved dogs are welcome on our heated, covered Garden Patio!",
+          "timestamp": "2026-11-26T21:19:25.731Z"
+        }
+      ]
+    },
+    {
+      "id": "conv-103",
+      "businessId": "biz-restaurant",
+      "channel": "web",
+      "customerName": "Victor Chen",
+      "customerContact": "victor.chen@pacificcap.com",
+      "status": "escalated",
+      "aiPaused": true,
+      "escalationReason": "Full private buyout request for 24 guests requiring Wine Cellar custom menu pricing from manager.",
+      "topicSummary": "Private event buyout inquiry (24 guests)",
+      "updatedAt": "2026-11-26T22:36:25.731Z",
+      "messages": [
+        {
+          "id": "msg-15",
+          "sender": "customer",
+          "text": "Hello, we are hosting 24 executives next month and want to inquire about private dining buyout pricing and custom menus.",
+          "timestamp": "2026-11-26T22:34:25.731Z"
+        },
+        {
+          "id": "msg-16",
+          "sender": "ai_agent",
+          "text": "Thank you for reaching out, Victor. Because your event is for 24 guests and requires custom private buyout pricing, I have flagged this inquiry directly for our general manager to follow up with a bespoke proposal.",
+          "timestamp": "2026-11-26T22:36:25.731Z",
+          "toolTraces": [
+            {
+              "id": "tr-16",
+              "toolName": "escalate_to_staff",
+              "summary": "Escalated to staff: Private buyout inquiry for 24 guests requiring manager pricing.",
+              "args": {
+                "customerName": "Victor Chen",
+                "customerContact": "victor.chen@pacificcap.com",
+                "reason": "Full private buyout request for 24 guests requiring Wine Cellar custom menu pricing from manager."
+              },
+              "result": {
+                "escalated": true,
+                "staffNotified": true
+              },
+              "timestamp": "2026-11-26T22:36:25.731Z"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "conv-201",
+      "businessId": "biz-hotel",
+      "channel": "voice",
+      "customerName": "Marcus Cole",
+      "customerContact": "+1 (312) 555-0188",
+      "status": "resolved",
+      "aiPaused": false,
+      "topicSummary": "EV valet charging & O’Hare sedan fee",
+      "updatedAt": "2026-11-26T20:34:25.731Z",
+      "messages": [
+        {
+          "id": "msg-20",
+          "sender": "customer",
+          "text": "Do you have Tesla chargers in your valet garage, and how much is your airport car from O’Hare?",
+          "timestamp": "2026-11-26T20:32:25.731Z"
+        },
+        {
+          "id": "msg-21",
+          "sender": "ai_agent",
+          "text": "Yes, our 24-hour covered valet is $58 per night and includes complimentary Tesla and J1772 EV charging on request. Our private Mercedes E-Class Airport Sedan Transfer from O’Hare with flight tracking is $95 each way.",
+          "timestamp": "2026-11-26T20:34:25.731Z"
+        }
+      ]
+    },
+    {
+      "id": "conv-301",
+      "businessId": "biz-company",
+      "channel": "web",
+      "customerName": "Daniela Ortiz",
+      "customerContact": "dortiz@northstar.co",
+      "status": "active",
+      "aiPaused": false,
+      "topicSummary": "Tax & Legal Compliance Review scope and fees",
+      "updatedAt": "2026-11-26T21:49:25.731Z",
+      "messages": [
+        {
+          "id": "msg-30",
+          "sender": "customer",
+          "text": "How much is a Tax & Legal Compliance Review and can we hold it over Zoom?",
+          "timestamp": "2026-11-26T21:48:25.731Z"
+        },
+        {
+          "id": "msg-31",
+          "sender": "ai_agent",
+          "text": "Our 60-minute Tax & Legal Compliance Review with Arthur Pendelton, CPA is $350, and that fee is credited toward your engagement if you retain us. All sessions are available either via encrypted Zoom or in person at 550 Madison Avenue.",
+          "timestamp": "2026-11-26T21:49:25.731Z"
+        }
+      ]
+    }
+  ]
+}
