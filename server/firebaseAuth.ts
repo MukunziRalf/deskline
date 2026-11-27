@@ -1,5 +1,5 @@
 import { createVerify } from 'node:crypto';
-import firebaseConfig from '../firebase-applet-config.json';
+import firebaseConfig from '../firebase-applet-config.json' with { type: 'json' };
 
 const firebaseProjectId = firebaseConfig.projectId;
 const firebaseDatabaseId = firebaseConfig.firestoreDatabaseId;
