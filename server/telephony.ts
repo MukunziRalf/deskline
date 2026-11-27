@@ -577,3 +577,83 @@ export async function handleTwilioSms(params: {
   <Message>${escapeXml(agentResult.replyText)}</Message>
 </Response>`;
 }
+
+export async function handleCompanionSms(params: {
+  business: BusinessProfile;
+  from: string;
+  body: string;
+  messageId: string;
+}): Promise<{ replyText: string | null; aiPaused: boolean }> {
+  const { business, from, body, messageId } = params;
+  const existing = getSnapshot().conversations.find(
+    (conversation) =>
+      conversation.businessId === business.id &&
+      conversation.channel === 'sms' &&
+      conversation.customerContact === from &&
+      conversation.status !== 'resolved'
+  );
+
+  const thread =
+    existing ||
+    createOrGetThread({
+      businessId: business.id,
+      channel: 'sms',
+      customerName: `SMS ${from}`,
+      customerContact: from,
+      idPrefix: 'conv-mobile',
+    });
+
+  const existingMessageIndex = thread.messages.findIndex(
+    (message) => message.id === messageId
+  );
+  if (existingMessageIndex >= 0) {
+    const nextMessage = thread.messages[existingMessageIndex + 1];
+    if (nextMessage?.sender === 'ai_agent') {
+      return { replyText: nextMessage.text, aiPaused: false };
+    }
+  } else {
+    appendMessageToThread(thread.id, {
+      id: messageId,
+      sender: 'customer',
+      text: body,
+      timestamp: new Date().toISOString(),
+    });
+  }
+
+  const latestThread = getThreadById(thread.id) || thread;
+  if (latestThread.aiPaused) {
+    return { replyText: null, aiPaused: true };
+  }
+
+  const agentResult = await runReceptionistTurn({
+    business,
+    thread: {
+      ...latestThread,
+      messages: latestThread.messages.filter(
+        (message) => message.id !== messageId
+      ),
+    },
+    customerMessage: body,
+    synthesizeVoice: false,
+  });
+
+  appendMessageToThread(
+    latestThread.id,
+    {
+      id: `msg-${crypto.randomUUID().slice(0, 8)}`,
+      sender: 'ai_agent',
+      text: agentResult.replyText,
+      timestamp: new Date().toISOString(),
+      toolTraces: agentResult.toolTraces,
+    },
+    {
+      status: agentResult.escalatedReason ? 'escalated' : undefined,
+      escalationReason: agentResult.escalatedReason,
+      topicSummary: agentResult.topicSummary,
+      customerName: agentResult.extractedCustomerName,
+      customerContact: agentResult.extractedCustomerContact,
+    }
+  );
+
+  return { replyText: agentResult.replyText, aiPaused: false };
+}

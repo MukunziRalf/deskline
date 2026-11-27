@@ -35,12 +35,19 @@ import {
   assignPhoneNumberToBusiness,
   getDetailedTelephonyStatus,
   getTelephonyStatus,
+  handleCompanionSms,
   handleTwilioGather,
   handleTwilioSms,
   handleTwilioVoiceEntry,
   listTwilioNumbers,
   placeOutboundMobileCall,
 } from './server/telephony.ts';
+import {
+  FirebaseServiceError,
+  FirebaseTokenError,
+  canUserReadBusiness,
+  verifyFirebaseIdToken,
+} from './server/firebaseAuth.ts';
 
 async function startServer() {
   const app = express();
@@ -622,6 +629,64 @@ async function startServer() {
       body: typeof req.body?.Body === 'string' ? req.body.Body : undefined,
     });
     res.type('text/xml').send(twiml);
+  });
+
+  app.post('/api/mobile/sms', async (req, res) => {
+    const authorization = req.get('authorization') || '';
+    const token = authorization.match(/^Bearer\s+(.+)$/i)?.[1];
+    if (!token) {
+      res.status(401).json({ error: 'Firebase sign-in is required.' });
+      return;
+    }
+
+    const { businessId, business, from, body, messageId } = req.body as {
+      businessId?: string;
+      business?: BusinessProfile;
+      from?: string;
+      body?: string;
+      messageId?: string;
+    };
+    if (
+      !businessId ||
+      !business ||
+      business.id !== businessId ||
+      !from?.trim() ||
+      !body?.trim() ||
+      body.length > 1600 ||
+      !messageId ||
+      !/^[a-zA-Z0-9_-]{1,128}$/.test(messageId)
+    ) {
+      res.status(400).json({ error: 'Invalid companion SMS payload.' });
+      return;
+    }
+
+    try {
+      const { uid } = await verifyFirebaseIdToken(token);
+      if (!(await canUserReadBusiness(token, uid, businessId))) {
+        res.status(403).json({ error: 'Business access denied.' });
+        return;
+      }
+
+      upsertBusinessFromClient(business);
+      const result = await handleCompanionSms({
+        business,
+        from: from.trim().slice(0, 80),
+        body: body.trim(),
+        messageId,
+      });
+      res.json(result);
+    } catch (err) {
+      console.error('Android companion SMS error:', err);
+      const status =
+        err instanceof FirebaseTokenError
+          ? 401
+          : err instanceof FirebaseServiceError
+          ? 502
+          : 500;
+      res.status(status).json({
+        error: err instanceof Error ? err.message : 'Companion request failed.',
+      });
+    }
   });
 
   // Frontend Vite middleware (dev) or static dist serving (prod)
