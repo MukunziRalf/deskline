@@ -26,6 +26,7 @@ import {
 } from './server/store.ts';
 import {
   extractKnowledgeFromText,
+  KnowledgeAnswerUnavailableError,
   runReceptionistTurn,
   synthesizeSpeech,
   testBusinessKnowledgeAnswer,
@@ -211,7 +212,9 @@ async function startServer() {
       res.json({ answer });
     } catch (err) {
       console.error('Knowledge QA preview error:', err);
-      res.status(500).json({ error: (err as Error).message });
+      const status = err instanceof KnowledgeAnswerUnavailableError ? err.statusCode : 500;
+      const message = err instanceof Error ? err.message : String(err);
+      res.status(status).json({ error: message });
     }
   });
 

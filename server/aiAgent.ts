@@ -28,6 +28,69 @@ function getAiClient(): GoogleGenAI {
   });
 }
 
+export class KnowledgeAnswerUnavailableError extends Error {
+  readonly statusCode = 503;
+
+  constructor() {
+    super('The AI answer service is temporarily busy. Please try again shortly.');
+    this.name = 'KnowledgeAnswerUnavailableError';
+  }
+}
+
+function isTemporaryModelUnavailableError(error: unknown): boolean {
+  const details =
+    typeof error === 'object' && error !== null
+      ? (error as {
+          status?: unknown;
+          statusCode?: unknown;
+          code?: unknown;
+          message?: unknown;
+        })
+      : undefined;
+  if (
+    details?.status === 503 ||
+    details?.status === '503' ||
+    details?.statusCode === 503 ||
+    details?.code === 503 ||
+    details?.code === 'UNAVAILABLE'
+  ) {
+    return true;
+  }
+
+  const message =
+    error instanceof Error ? error.message : details?.message;
+  return (
+    typeof message === 'string' &&
+    /\b503\b|UNAVAILABLE|high demand|temporarily unavailable/i.test(message)
+  );
+}
+
+export async function generateKnowledgeAnswerWithFallback<T>(
+  generate: (model: string) => Promise<T>
+): Promise<T> {
+  try {
+    return await generate('gemini-4-hydrogen');
+  } catch (primaryError) {
+    if (!isTemporaryModelUnavailableError(primaryError)) {
+      throw primaryError;
+    }
+
+    console.warn(
+      'Gemini 4 Hydrogen is temporarily unavailable for a knowledge preview; trying Gemini 3.8 Flash.'
+    );
+    try {
+      return await generate('gemini-3.8-flash');
+    } catch (fallbackError) {
+      if (!isTemporaryModelUnavailableError(fallbackError)) {
+        throw fallbackError;
+      }
+
+      console.error('Both knowledge preview models are temporarily unavailable.');
+      throw new KnowledgeAnswerUnavailableError();
+    }
+  }
+}
+
 const recordCustomerDetailsDecl: FunctionDeclaration = {
   name: 'record_customer_details',
   description:
@@ -468,18 +531,16 @@ export async function testBusinessKnowledgeAnswer(params: {
 
 Note: This is an internal owner preview testing how accurately you answer customer questions from the Business Knowledge Base. Do NOT call any tools; reply directly as you would to the customer.`;
 
-  const response = await ai.models.generateContent({
-    model: 'gemini-4-hydrogen',
-    contents: [
-      {
-        role: 'user',
-        parts: [{ text: params.question.trim() }],
-      },
-    ],
-    config: {
-      systemInstruction,
+  const contents = [
+    {
+      role: 'user' as const,
+      parts: [{ text: params.question.trim() }],
     },
-  });
+  ];
+  const config = { systemInstruction };
+  const response = await generateKnowledgeAnswerWithFallback((model) =>
+    ai.models.generateContent({ model, contents, config })
+  );
 
   return (
     (response.text || '').trim() ||
