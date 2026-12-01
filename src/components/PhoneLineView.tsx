@@ -74,6 +74,15 @@ export const PhoneLineView: React.FC<PhoneLineViewProps> = ({
   const [businessNumberInput, setBusinessNumberInput] = useState(business.phone);
   const [savingNumber, setSavingNumber] = useState(false);
   const [numberNotice, setNumberNotice] = useState<string | null>(null);
+  const [whatsAppStatus, setWhatsAppStatus] = useState<{
+    configured: boolean;
+    callGatewayConfigured: boolean;
+    phoneNumberId: string | null;
+    businessId: string | null;
+    graphApiVersion: string;
+    webhookUrl: string;
+    isPreviewAuthGated: boolean;
+  } | null>(null);
 
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -111,6 +120,13 @@ export const PhoneLineView: React.FC<PhoneLineViewProps> = ({
             .catch(() => {});
         }
       })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    fetch('/api/whatsapp/status')
+      .then((r) => r.json())
+      .then((data) => setWhatsAppStatus(data))
       .catch(() => {});
   }, []);
 
@@ -1071,6 +1087,96 @@ export const PhoneLineView: React.FC<PhoneLineViewProps> = ({
               </button>
             </div>
           </div>
+        </div>
+      </div>
+
+      <div className="bg-white border border-neutral-300 rounded-xl p-6 space-y-3.5">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <MessageSquare className="w-4 h-4 text-neutral-950 shrink-0" />
+            <h3 className="text-sm font-semibold text-neutral-950">
+              WhatsApp Messages &amp; Calls (Meta)
+            </h3>
+          </div>
+          <span
+            className={`text-xs font-medium ${
+              whatsAppStatus?.configured &&
+              whatsAppStatus.businessId === business.id
+                ? 'text-emerald-700'
+                : 'text-amber-700'
+            }`}
+          >
+            {whatsAppStatus?.configured &&
+            whatsAppStatus.businessId !== business.id
+              ? 'Assigned to Another Business'
+              : whatsAppStatus?.configured
+              ? 'Messaging Configured'
+              : 'Meta Credentials Needed'}
+          </span>
+        </div>
+
+        <p className="text-xs text-neutral-600 leading-relaxed">
+          {!whatsAppStatus?.configured
+            ? 'Configure a Meta WhatsApp Business Cloud API number and the WHATSAPP_* server secrets listed below. Incoming messages will use this business’s AI knowledge base.'
+            : whatsAppStatus.businessId !== business.id
+            ? 'The configured shared WhatsApp number is assigned to a different Deskline business. Select that business to view its WhatsApp conversations.'
+            : whatsAppStatus.isPreviewAuthGated
+            ? 'Meta webhooks cannot reach this private preview URL. Deploy Deskline to a public HTTPS URL before verifying the webhook.'
+            : `WhatsApp messages are routed to ${business.name}. Customers can receive free-form replies during WhatsApp’s 24-hour service window; outside it, Meta requires an approved message template.`}
+        </p>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+          <div className="rounded-lg border border-neutral-200 bg-neutral-50 p-3">
+            <div className="font-semibold text-neutral-800">Message webhook</div>
+            <div className="mt-1 break-all font-mono text-[11px] text-neutral-600">
+              {whatsAppStatus?.webhookUrl || 'Loading webhook URL...'}
+            </div>
+            {whatsAppStatus?.webhookUrl && (
+              <button
+                type="button"
+                onClick={() => handleCopy('whatsapp-webhook', whatsAppStatus.webhookUrl)}
+                className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-neutral-800 hover:text-neutral-950"
+              >
+                {copiedKey === 'whatsapp-webhook' ? (
+                  <Check className="w-3 h-3" />
+                ) : (
+                  <Copy className="w-3 h-3" />
+                )}
+                {copiedKey === 'whatsapp-webhook' ? 'Copied' : 'Copy URL'}
+              </button>
+            )}
+          </div>
+          <div className="rounded-lg border border-neutral-200 bg-neutral-50 p-3">
+            <div className="font-semibold text-neutral-800">Meta setup</div>
+            <div className="mt-1 text-[11px] leading-relaxed text-neutral-600">
+              Verify token: WHATSAPP_VERIFY_TOKEN · Subscribe to messages and calls.
+              {whatsAppStatus?.phoneNumberId
+                ? ` Phone number ID: ${whatsAppStatus.phoneNumberId}.`
+                : ''}
+            </div>
+            <div className="mt-1 text-[11px] text-neutral-500">
+              Server secrets: WHATSAPP_ACCESS_TOKEN, WHATSAPP_APP_SECRET, WHATSAPP_PHONE_NUMBER_ID, WHATSAPP_BUSINESS_ID.
+            </div>
+          </div>
+        </div>
+
+        <div className="border-t border-neutral-200 pt-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="font-semibold text-xs text-neutral-800">
+              WhatsApp voice calls
+            </div>
+            <span className="text-xs font-medium text-amber-700">
+              {whatsAppStatus?.callGatewayConfigured
+                ? 'Gateway configured · verify live call'
+                : 'Separate media gateway required'}
+            </span>
+          </div>
+          <p className="mt-1 text-xs leading-relaxed text-neutral-600">
+            Calls use Meta’s Calling API and a separately deployed WebRTC gateway; they are not routed through Twilio. Enable calling on the Meta phone number and subscribe the Meta app to the calls webhook. Outgoing calls also require Meta call permission or eligibility. Incoming calls are rejected if the gateway is unavailable.
+          </p>
+          <p className="text-[11px] text-neutral-500">
+            Deskline server secrets: WHATSAPP_CALL_GATEWAY_URL and WHATSAPP_CALL_GATEWAY_SECRET.
+          </p>
         </div>
       </div>
     </div>

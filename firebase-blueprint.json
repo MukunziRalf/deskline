@@ -162,7 +162,7 @@
     },
     "ConversationThread": {
       "title": "ConversationThread",
-      "description": "Inbound voice call, SMS, or web chat session handled by the business AI agent.",
+      "description": "Inbound voice call, SMS, WhatsApp message or call, or web chat session handled by the business AI agent.",
       "type": "object",
       "properties": {
         "id": {
@@ -185,7 +185,7 @@
         },
         "channel": {
           "type": "string",
-          "enum": ["voice", "sms", "web"],
+          "enum": ["voice", "sms", "web", "whatsapp", "whatsapp_call"],
           "maxLength": 16
         },
         "customerName": {
@@ -257,7 +257,7 @@
     },
     "/businesses/{businessId}/conversations/{threadId}": {
       "schema": { "$ref": "#/entities/ConversationThread" },
-      "description": "Customer voice call, SMS, and web chat transcripts scoped under their parent business."
+      "description": "Customer voice call, SMS, WhatsApp message or call, and web chat transcripts scoped under their parent business."
     }
   }
 }

@@ -181,7 +181,8 @@ service cloud.firestore {
         && isValidId(data.id) && data.id == threadId
         && isValidId(data.ownerId) && data.ownerId == request.auth.uid
         && isValidId(data.businessId) && data.businessId == businessId
-        && data.channel is string && data.channel in ['voice', 'sms', 'web']
+        && data.channel is string
+        && data.channel in ['voice', 'sms', 'web', 'whatsapp', 'whatsapp_call']
         && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 160
         && data.customerContact is string && data.customerContact.size() >= 1 && data.customerContact.size() <= 160
         && data.status is string && data.status in ['active', 'escalated', 'resolved']

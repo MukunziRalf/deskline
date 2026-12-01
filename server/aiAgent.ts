@@ -197,7 +197,7 @@ function buildSystemInstruction(
 
   return `You are the automated AI customer assistant answering inbound inquiries on behalf of ${biz.name} (${biz.industry}) in ${biz.location}. You are NOT a human operator—you are ${biz.name}'s dedicated AI voice and messaging agent trained on the business knowledge base below.
 Current date: ${today} (${weekday}).
-Channel: ${channel === 'voice' ? 'Live Phone Call' : channel === 'sms' ? 'SMS Text Message' : 'Web Chat'}.
+Channel: ${channel === 'voice' || channel === 'whatsapp_call' ? 'Live Phone Call' : channel === 'sms' ? 'SMS Text Message' : channel === 'whatsapp' ? 'WhatsApp Message' : 'Web Chat'}.
 Industry Tone & Expertise: ${getIndustryGuidance(biz)}
 Operating hours: ${biz.hoursSummary}.
 Greeting reference: "${biz.greetingScript}"

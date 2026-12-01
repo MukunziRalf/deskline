@@ -49,10 +49,41 @@ import {
   canUserReadBusiness,
   verifyFirebaseIdToken,
 } from './server/firebaseAuth.ts';
+import {
+  createWhatsAppCallThread,
+  forwardWhatsAppCallEvent,
+  getWhatsAppStatus,
+  processWhatsAppWebhookPayload,
+  rejectWhatsAppCall,
+  sendWhatsAppText,
+  startWhatsAppOutboundCall,
+  verifyWhatsAppWebhookSignature,
+  verifyWhatsAppWebhookSubscription,
+} from './server/whatsapp.ts';
+
+function isAuthorizedWhatsAppCallGateway(authorization: string): boolean {
+  const expectedSecret = process.env.WHATSAPP_CALL_GATEWAY_SECRET?.trim() || '';
+  const suppliedSecret =
+    authorization.match(/^Bearer\s+(.+)$/i)?.[1]?.trim() || '';
+  const expected = Buffer.from(expectedSecret);
+  const supplied = Buffer.from(suppliedSecret);
+  return (
+    expected.length > 0 &&
+    supplied.length === expected.length &&
+    crypto.timingSafeEqual(expected, supplied)
+  );
+}
 
 async function startServer() {
   const app = express();
-  app.use(express.json({ limit: '15mb' }));
+  app.use(
+    express.json({
+      limit: '15mb',
+      verify: (req, _res, buffer) => {
+        (req as typeof req & { rawBody?: Buffer }).rawBody = Buffer.from(buffer);
+      },
+    })
+  );
   app.use(express.urlencoded({ extended: false }));
 
   // Workspace snapshot & Firestore server cache hydration
@@ -74,6 +105,322 @@ async function startServer() {
 
   app.get('/api/telephony/inbound-threads', (_req, res) => {
     res.json({ threads: getInboundCapturedThreads() });
+  });
+
+  app.get('/api/whatsapp/status', (req, res) => {
+    const proto = req.get('x-forwarded-proto') || req.protocol;
+    const host = req.get('x-forwarded-host') || req.get('host');
+    res.json(getWhatsAppStatus(host ? `${proto}://${host}` : undefined));
+  });
+
+  app.get('/api/whatsapp/webhook', (req, res) => {
+    const challenge = verifyWhatsAppWebhookSubscription({
+      mode: typeof req.query['hub.mode'] === 'string' ? req.query['hub.mode'] : undefined,
+      token:
+        typeof req.query['hub.verify_token'] === 'string'
+          ? req.query['hub.verify_token']
+          : undefined,
+      challenge:
+        typeof req.query['hub.challenge'] === 'string'
+          ? req.query['hub.challenge']
+          : undefined,
+    });
+    if (!challenge) {
+      res.sendStatus(403);
+      return;
+    }
+    res.type('text/plain').send(challenge);
+  });
+
+  app.post('/api/whatsapp/webhook', async (req, res) => {
+    const rawBody = (req as typeof req & { rawBody?: Buffer }).rawBody;
+    if (
+      !verifyWhatsAppWebhookSignature(
+        rawBody,
+        req.get('x-hub-signature-256') || undefined
+      )
+    ) {
+      res.status(401).json({ error: 'Invalid WhatsApp webhook signature.' });
+      return;
+    }
+
+    try {
+      const callEvents = await processWhatsAppWebhookPayload(req.body);
+      const status = getWhatsAppStatus();
+      for (const { call, phoneNumberId } of callEvents) {
+        if (
+          call.event !== 'connect' &&
+          call.event !== 'terminate' &&
+          !status.callGatewayConfigured
+        ) {
+          continue;
+        }
+
+        const callThread =
+          call.event === 'connect' || call.event === 'terminate'
+            ? await createWhatsAppCallThread({
+                call,
+                businessId: status.businessId || '',
+              })
+            : undefined;
+        if (call.event === 'terminate' && callThread) {
+          updateThreadMeta(callThread.id, { status: 'resolved' });
+        }
+        if (call.event === 'terminate' && !status.callGatewayConfigured) {
+          continue;
+        }
+        try {
+          await forwardWhatsAppCallEvent({
+            call,
+            businessId: status.businessId || '',
+            phoneNumberId,
+            threadId: callThread?.id,
+          });
+        } catch (gatewayError) {
+          console.error('WhatsApp call gateway error:', gatewayError);
+          if (call.event === 'connect' && call.id) {
+            try {
+              await rejectWhatsAppCall(call.id);
+            } catch (rejectError) {
+              console.error('Could not reject unhandled WhatsApp call:', rejectError);
+            }
+          }
+        }
+      }
+      res.sendStatus(200);
+    } catch (err) {
+      console.error('WhatsApp webhook processing error:', err);
+      res.status(500).json({
+        error: err instanceof Error ? err.message : 'WhatsApp webhook failed.',
+      });
+    }
+  });
+
+  app.post('/api/whatsapp/calls/message', async (req, res) => {
+    if (!isAuthorizedWhatsAppCallGateway(req.get('authorization') || '')) {
+      res.status(401).json({ error: 'WhatsApp call gateway authorization failed.' });
+      return;
+    }
+
+    try {
+      const { businessId, threadId, message, audioBase64, mimeType } = req.body as {
+        businessId?: string;
+        threadId?: string;
+        message?: string;
+        audioBase64?: string;
+        mimeType?: string;
+      };
+      if (
+        !businessId ||
+        !threadId ||
+        (!message?.trim() && (!audioBase64 || !mimeType)) ||
+        (message?.trim() && audioBase64)
+      ) {
+        res.status(400).json({
+          error: 'Provide businessId, threadId, and either message text or audio.',
+        });
+        return;
+      }
+      const business = getBusinessById(businessId);
+      const thread = getThreadById(threadId);
+      if (!business || !thread || thread.businessId !== businessId) {
+        res.status(404).json({ error: 'WhatsApp call session was not found.' });
+        return;
+      }
+      if (thread.channel !== 'whatsapp_call') {
+        res.status(400).json({ error: 'Conversation is not a WhatsApp call.' });
+        return;
+      }
+      const customerText = message?.trim()
+        ? message.trim()
+        : await transcribeCallerAudio({
+            base64Audio: audioBase64!,
+            mimeType: mimeType!,
+          });
+      if (!customerText.trim()) {
+        res.status(422).json({ error: 'No speech was recognized in the audio.' });
+        return;
+      }
+      const customerMessage: MessageItem = {
+        id: `msg-${crypto.randomUUID().slice(0, 8)}`,
+        sender: 'customer',
+        text: customerText.trim(),
+        timestamp: new Date().toISOString(),
+      };
+      const threadAfterCustomer =
+        appendMessageToThread(thread.id, customerMessage) || thread;
+      if (threadAfterCustomer.aiPaused) {
+        res.status(409).json({ error: 'AI is paused for this WhatsApp call.' });
+        return;
+      }
+      const agentResult = await runReceptionistTurn({
+        business,
+        thread: {
+          ...threadAfterCustomer,
+          messages: threadAfterCustomer.messages.slice(0, -1),
+        },
+        customerMessage: customerText.trim(),
+        synthesizeVoice: true,
+      });
+      const replyMessage: MessageItem = {
+        id: `msg-${crypto.randomUUID().slice(0, 8)}`,
+        sender: 'ai_agent',
+        text: agentResult.replyText,
+        timestamp: new Date().toISOString(),
+        toolTraces: agentResult.toolTraces,
+      };
+      const updatedThread = appendMessageToThread(thread.id, replyMessage, {
+        status: agentResult.escalatedReason ? 'escalated' : undefined,
+        escalationReason: agentResult.escalatedReason,
+        topicSummary: agentResult.topicSummary,
+        customerName: agentResult.extractedCustomerName,
+        customerContact: agentResult.extractedCustomerContact,
+      });
+      res.json({
+        transcript: customerText.trim(),
+        replyText: agentResult.replyText,
+        audioBase64: agentResult.audioBase64,
+        thread: updatedThread,
+      });
+    } catch (err) {
+      console.error('WhatsApp call AI turn failed:', err);
+      res.status(500).json({
+        error: err instanceof Error ? err.message : 'WhatsApp call AI turn failed.',
+      });
+    }
+  });
+
+  app.post('/api/whatsapp/calls/greeting', async (req, res) => {
+    if (!isAuthorizedWhatsAppCallGateway(req.get('authorization') || '')) {
+      res.status(401).json({ error: 'WhatsApp call gateway authorization failed.' });
+      return;
+    }
+    const { businessId, threadId } = req.body as {
+      businessId?: string;
+      threadId?: string;
+    };
+    const business = businessId ? getBusinessById(businessId) : undefined;
+    const thread = threadId ? getThreadById(threadId) : undefined;
+    if (
+      !business ||
+      !thread ||
+      thread.businessId !== business.id ||
+      thread.channel !== 'whatsapp_call'
+    ) {
+      res.status(404).json({ error: 'WhatsApp call session was not found.' });
+      return;
+    }
+    try {
+      const audioBase64 = await synthesizeSpeech(
+        business.greetingScript,
+        business.voiceName || 'Kore'
+      );
+      if (!audioBase64) {
+        res.status(502).json({ error: 'Could not synthesize the call greeting.' });
+        return;
+      }
+      appendMessageToThread(thread.id, {
+        id: `msg-${crypto.randomUUID().slice(0, 8)}`,
+        sender: 'ai_agent',
+        text: business.greetingScript,
+        timestamp: new Date().toISOString(),
+      });
+      res.json({ audioBase64 });
+    } catch (err) {
+      console.error('WhatsApp call greeting failed:', err);
+      res.status(500).json({
+        error: err instanceof Error ? err.message : 'Call greeting failed.',
+      });
+    }
+  });
+
+  app.post('/api/whatsapp/calls/outbound', async (req, res) => {
+    const token = (req.get('authorization') || '').match(/^Bearer\s+(.+)$/i)?.[1];
+    if (!token) {
+      res.status(401).json({ error: 'Firebase sign-in is required.' });
+      return;
+    }
+    const { businessId, threadId, thread: clientThread } = req.body as {
+      businessId?: string;
+      threadId?: string;
+      thread?: ConversationThread;
+    };
+    if (!businessId || !threadId) {
+      res.status(400).json({ error: 'businessId and threadId are required.' });
+      return;
+    }
+    try {
+      const { uid } = await verifyFirebaseIdToken(token);
+      if (!(await canUserReadBusiness(token, uid, businessId))) {
+        res.status(403).json({ error: 'Business access denied.' });
+        return;
+      }
+      const whatsAppStatus = getWhatsAppStatus();
+      if (!whatsAppStatus.callGatewayConfigured || !whatsAppStatus.phoneNumberId) {
+        res.status(503).json({ error: 'WhatsApp Calling is not configured.' });
+        return;
+      }
+      if (whatsAppStatus.businessId !== businessId) {
+        res.status(403).json({
+          error: 'The configured WhatsApp number is assigned to another Deskline business.',
+        });
+        return;
+      }
+      if (
+        !getThreadById(threadId) &&
+        clientThread?.id === threadId &&
+        clientThread.businessId === businessId &&
+        clientThread.channel === 'whatsapp'
+      ) {
+        upsertThreadFromClient(clientThread);
+      }
+      const sourceThread = getThreadById(threadId);
+      if (
+        !sourceThread ||
+        sourceThread.businessId !== businessId ||
+        sourceThread.channel !== 'whatsapp'
+      ) {
+        res.status(404).json({ error: 'WhatsApp conversation was not found.' });
+        return;
+      }
+      if (sourceThread.status === 'resolved') {
+        res.status(409).json({ error: 'This conversation has been answered.' });
+        return;
+      }
+      const contactIsPhone = /^\+?\d{6,15}$/.test(sourceThread.customerContact);
+      const callThread = createOrGetThread({
+        businessId,
+        channel: 'whatsapp_call',
+        customerName: sourceThread.customerName,
+        customerContact: sourceThread.customerContact,
+        idPrefix: 'conv-whatsapp-call',
+      });
+      const { callId } = await startWhatsAppOutboundCall({
+        businessId,
+        threadId: callThread.id,
+        phoneNumberId: whatsAppStatus.phoneNumberId,
+        to: contactIsPhone ? sourceThread.customerContact : undefined,
+        recipient: contactIsPhone ? undefined : sourceThread.customerContact,
+      });
+      const updatedThread = appendMessageToThread(callThread.id, {
+        id: `msg-${crypto.randomUUID().slice(0, 8)}`,
+        sender: 'staff',
+        text: `Outgoing WhatsApp call started (${callId}).`,
+        timestamp: new Date().toISOString(),
+      });
+      res.status(202).json({ callId, thread: updatedThread });
+    } catch (err) {
+      console.error('WhatsApp outbound call failed:', err);
+      const status =
+        err instanceof FirebaseTokenError
+          ? 401
+          : err instanceof FirebaseServiceError
+          ? 502
+          : 502;
+      res.status(status).json({
+        error: err instanceof Error ? err.message : 'WhatsApp call could not be started.',
+      });
+    }
   });
 
   // Business profile CRUD
@@ -477,10 +824,100 @@ async function startServer() {
       const updated = appendMessageToThread(existing.id, staffMsg, {
         aiPaused: true,
       });
-
       res.json({ thread: updated, snapshot: getSnapshot() });
     } catch (err) {
       res.status(500).json({ error: (err as Error).message });
+    }
+  });
+
+  app.post('/api/whatsapp/reply', async (req, res) => {
+    const token = (req.get('authorization') || '').match(/^Bearer\s+(.+)$/i)?.[1];
+    if (!token) {
+      res.status(401).json({ error: 'Firebase sign-in is required.' });
+      return;
+    }
+
+    const { businessId, threadId, text, thread: clientThread } = req.body as {
+      businessId?: string;
+      threadId?: string;
+      text?: string;
+      thread?: ConversationThread;
+    };
+    if (!businessId || !threadId || !text?.trim() || text.length > 4096) {
+      res.status(400).json({
+        error: 'businessId, threadId, and a message up to 4096 characters are required.',
+      });
+      return;
+    }
+
+    try {
+      const { uid } = await verifyFirebaseIdToken(token);
+      if (!(await canUserReadBusiness(token, uid, businessId))) {
+        res.status(403).json({ error: 'Business access denied.' });
+        return;
+      }
+      if (getWhatsAppStatus().businessId !== businessId) {
+        res.status(403).json({
+          error: 'The configured WhatsApp number is assigned to another Deskline business.',
+        });
+        return;
+      }
+      if (
+        !getThreadById(threadId) &&
+        clientThread?.id === threadId &&
+        clientThread.businessId === businessId &&
+        clientThread.channel === 'whatsapp'
+      ) {
+        upsertThreadFromClient(clientThread);
+      }
+      const thread = getThreadById(threadId);
+      if (
+        !thread ||
+        thread.businessId !== businessId ||
+        thread.channel !== 'whatsapp'
+      ) {
+        res.status(404).json({ error: 'WhatsApp conversation was not found.' });
+        return;
+      }
+      if (thread.status === 'resolved') {
+        res.status(409).json({ error: 'This conversation has been answered.' });
+        return;
+      }
+
+      const contactIsPhone = /^\+?\d{6,15}$/.test(thread.customerContact);
+      await sendWhatsAppText({
+        to: contactIsPhone ? thread.customerContact : undefined,
+        recipient: contactIsPhone ? undefined : thread.customerContact,
+        text: text.trim(),
+      });
+      const updatedThread = appendMessageToThread(
+        thread.id,
+        {
+          id: `msg-${crypto.randomUUID().slice(0, 8)}`,
+          sender: 'staff',
+          text: text.trim(),
+          timestamp: new Date().toISOString(),
+        },
+        { aiPaused: true }
+      );
+      if (!updatedThread) {
+        res.status(500).json({
+          error: 'WhatsApp reply was sent but the thread could not be updated.',
+        });
+        return;
+      }
+      res.json({ thread: updatedThread });
+    } catch (err) {
+      console.error('WhatsApp staff reply failed:', err);
+      const status =
+        err instanceof FirebaseTokenError
+          ? 401
+          : err instanceof FirebaseServiceError
+          ? 502
+          : 502;
+      res.status(status).json({
+        error: err instanceof Error ? err.message : 'WhatsApp reply failed.',
+      });
     }
   });
 

@@ -850,7 +850,11 @@ export function upsertThreadFromClient(
 export function getInboundCapturedThreads(): ConversationThread[] {
   const state = loadState();
   return state.conversations.filter(
-    (c) => c.id.startsWith('conv-twilio-') || c.id.startsWith('conv-mobile-')
+    (c) =>
+      c.id.startsWith('conv-twilio-') ||
+      c.id.startsWith('conv-mobile-') ||
+      c.channel === 'whatsapp' ||
+      c.channel === 'whatsapp_call'
   );
 }
 

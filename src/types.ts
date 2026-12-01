@@ -1,6 +1,6 @@
 export type IndustryType = 'restaurant' | 'hotel' | 'company';
 
-export type InboundChannel = 'voice' | 'sms' | 'web';
+export type InboundChannel = 'voice' | 'sms' | 'web' | 'whatsapp' | 'whatsapp_call';
 
 export type ConversationStatus = 'active' | 'escalated' | 'resolved';
 

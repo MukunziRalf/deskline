@@ -7,6 +7,7 @@ import {
   MessageSquare,
   PauseCircle,
   Phone,
+  PhoneCall,
   Play,
   PlayCircle,
   Search,
@@ -31,11 +32,14 @@ interface InboxViewProps {
   onToggleAiPause: (thread: ConversationThread) => Promise<void>;
   onResolveThread: (thread: ConversationThread) => Promise<void>;
   onSendStaffReply: (thread: ConversationThread, text: string) => Promise<void>;
+  onStartWhatsAppCall: (thread: ConversationThread) => Promise<string>;
 }
 
 function channelLabel(c: InboundChannel): string {
   if (c === 'voice') return 'Voice Call';
   if (c === 'sms') return 'SMS';
+  if (c === 'whatsapp') return 'WhatsApp';
+  if (c === 'whatsapp_call') return 'WhatsApp Call';
   return 'Web Chat';
 }
 
@@ -66,6 +70,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
   onToggleAiPause,
   onResolveThread,
   onSendStaffReply,
+  onStartWhatsAppCall,
 }) => {
   const [channelFilter, setChannelFilter] = useState<'all' | InboundChannel>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | ConversationStatus>('all');
@@ -73,6 +78,8 @@ export const InboxView: React.FC<InboxViewProps> = ({
   const [replyText, setReplyText] = useState('');
   const [sending, setSending] = useState(false);
   const [playingMsgId, setPlayingMsgId] = useState<string | null>(null);
+  const [startingWhatsAppCall, setStartingWhatsAppCall] = useState(false);
+  const [whatsAppCallError, setWhatsAppCallError] = useState<string | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
   const allBizThreads = useMemo(
@@ -137,6 +144,23 @@ export const InboxView: React.FC<InboxViewProps> = ({
     }
   };
 
+  const handleWhatsAppCall = async () => {
+    if (!activeThread || activeThread.channel !== 'whatsapp') return;
+    setStartingWhatsAppCall(true);
+    setWhatsAppCallError(null);
+    try {
+      const callThreadId = await onStartWhatsAppCall(activeThread);
+      await onRefresh();
+      onSelectThread(callThreadId);
+    } catch (err) {
+      setWhatsAppCallError(
+        err instanceof Error ? err.message : 'Could not start WhatsApp call.'
+      );
+    } finally {
+      setStartingWhatsAppCall(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <LiveCallDashboard
@@ -178,7 +202,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
             </div>
 
             <div className="flex items-center gap-1 p-1 bg-neutral-200/80 rounded-lg">
-              {(['all', 'voice', 'sms', 'web'] as const).map((ch) => (
+              {(['all', 'voice', 'sms', 'whatsapp', 'whatsapp_call', 'web'] as const).map((ch) => (
                 <button
                   key={ch}
                   type="button"
@@ -189,7 +213,17 @@ export const InboxView: React.FC<InboxViewProps> = ({
                       : 'text-neutral-700 hover:text-neutral-950 font-medium'
                   }`}
                 >
-                  {ch === 'all' ? 'All' : ch === 'voice' ? 'Calls' : ch === 'sms' ? 'SMS' : 'Web'}
+                  {ch === 'all'
+                    ? 'All'
+                    : ch === 'voice'
+                    ? 'Calls'
+                    : ch === 'whatsapp_call'
+                    ? 'WA Calls'
+                    : ch === 'whatsapp'
+                    ? 'WhatsApp'
+                    : ch === 'sms'
+                    ? 'SMS'
+                    : 'Web'}
                 </button>
               ))}
             </div>
@@ -368,7 +402,18 @@ export const InboxView: React.FC<InboxViewProps> = ({
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0">
-                  {activeThread.status !== 'resolved' && (
+                  {activeThread.channel === 'whatsapp' && (
+                    <button
+                      type="button"
+                      onClick={handleWhatsAppCall}
+                      disabled={startingWhatsAppCall || activeThread.status === 'resolved'}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-neutral-300 text-neutral-800 hover:bg-neutral-100 disabled:opacity-50 whitespace-nowrap"
+                    >
+                      <PhoneCall className="w-3.5 h-3.5" />
+                      {startingWhatsAppCall ? 'Calling...' : 'Call on WhatsApp'}
+                    </button>
+                  )}
+                  {activeThread.status !== 'resolved' && activeThread.channel !== 'whatsapp_call' && (
                     <>
                       <button
                         type="button"
@@ -403,6 +448,12 @@ export const InboxView: React.FC<InboxViewProps> = ({
                   )}
                 </div>
               </div>
+
+              {whatsAppCallError && (
+                <div className="mx-6 mt-4 p-3 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-800">
+                  {whatsAppCallError}
+                </div>
+              )}
 
               {activeThread.status === 'escalated' && activeThread.escalationReason && (
                 <div className="mx-6 mt-4 p-3.5 bg-red-50 border border-red-200 rounded-lg flex items-start gap-2.5 text-xs text-red-800">
@@ -502,6 +553,10 @@ export const InboxView: React.FC<InboxViewProps> = ({
                   >
                     Start New Session
                   </button>
+                </div>
+              ) : activeThread.channel === 'whatsapp_call' ? (
+                <div className="px-6 py-3.5 border-t border-neutral-200 bg-neutral-100 text-xs text-neutral-600">
+                  WhatsApp voice calls are handled by the AI call gateway. Use the WhatsApp message thread for staff replies.
                 </div>
               ) : (
                 <form

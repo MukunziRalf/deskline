@@ -100,7 +100,13 @@ function sanitizeKnowledgeBase(kb?: BusinessKnowledgeBase): BusinessKnowledgeBas
 
 const VALID_INDUSTRIES: IndustryType[] = ['restaurant', 'hotel', 'company'];
 const VALID_VOICES: VoiceName[] = ['Puck', 'Charon', 'Kore', 'Fenrir', 'Zephyr'];
-const VALID_CHANNELS: InboundChannel[] = ['voice', 'sms', 'web'];
+const VALID_CHANNELS: InboundChannel[] = [
+  'voice',
+  'sms',
+  'web',
+  'whatsapp',
+  'whatsapp_call',
+];
 const VALID_STATUSES: ConversationStatus[] = ['active', 'escalated', 'resolved'];
 
 function buildBusinessDocFields(biz: BusinessProfile, ownerId: string) {

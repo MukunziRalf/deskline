@@ -393,6 +393,33 @@ export default function App() {
   const handleSendStaffReply = useCallback(
     async (thread: ConversationThread, text: string) => {
       if (!user || thread.status === 'resolved') return;
+      if (thread.channel === 'whatsapp') {
+        const token = await user.getIdToken();
+        const response = await fetch('/api/whatsapp/reply', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            businessId: thread.businessId,
+            threadId: thread.id,
+            text: text.trim(),
+            thread,
+          }),
+        });
+        const data = await response.json();
+        if (!response.ok) {
+          throw new Error(data.error || 'Could not send WhatsApp reply.');
+        }
+        await saveThreadToFirestore(
+          user.uid,
+          data.thread as ConversationThread,
+          true,
+          thread.status
+        );
+        return;
+      }
       const staffMsg: MessageItem = {
         id: `msg-${Math.random().toString(36).slice(2, 10)}`,
         sender: 'staff',
@@ -411,6 +438,36 @@ export default function App() {
         true,
         thread.status
       );
+    },
+    [user]
+  );
+
+  const handleStartWhatsAppCall = useCallback(
+    async (thread: ConversationThread): Promise<string> => {
+      if (!user) throw new Error('Sign in is required to start a WhatsApp call.');
+      const token = await user.getIdToken();
+      const response = await fetch('/api/whatsapp/calls/outbound', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          businessId: thread.businessId,
+          threadId: thread.id,
+          thread,
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.error || 'Could not start WhatsApp call.');
+      }
+      await saveThreadToFirestore(
+        user.uid,
+        data.thread as ConversationThread,
+        false
+      );
+      return (data.thread as ConversationThread).id;
     },
     [user]
   );
@@ -574,6 +631,7 @@ export default function App() {
               onToggleAiPause={handleToggleAiPause}
               onResolveThread={handleResolveThread}
               onSendStaffReply={handleSendStaffReply}
+              onStartWhatsAppCall={handleStartWhatsAppCall}
             />
           )}
 
